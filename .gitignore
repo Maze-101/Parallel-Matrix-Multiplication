@@ -91,3 +91,6 @@ VS Code
 
 .DS_Store
 Thumbs.db
+
+--- Results ---
+*.csv
