@@ -58,9 +58,7 @@ public class CorrectnessTestSuite {
     }
 
     private static void testKnownSmallProduct(List<MatrixMultiplier> multipliers) {
-        // [1, 2, 3] * [7,  8]  = [58,  64]
-        // [4, 5, 6]   [9, 10]    [139, 154]
-        //             [11, 12]
+      
         Matrix a = new Matrix(new double[][] {
             {1.0, 2.0, 3.0},
             {4.0, 5.0, 6.0}
@@ -95,14 +93,10 @@ public class CorrectnessTestSuite {
         }
     }
 
-    private static void testRowAndColumnVectors(List<MatrixMultiplier> multipliers) {
-        // (1 x 4) * (4 x 1) -> (1 x 1) dot product
+    private static void testRowAndColumnVectors(List<MatrixMultiplier> multipliers) {        
         Matrix rowVec = new Matrix(new double[][] { {2.0, -3.0, 4.0, 5.0} });
         Matrix colVec = new Matrix(new double[][] { {1.0}, {2.0}, {-1.0}, {0.5} });
-        // 2*1 + (-3)*2 + 4*(-1) + 5*0.5 = 2 - 6 - 4 + 2.5 = -5.5
         Matrix expectedDot = new Matrix(new double[][] { {-5.5} });
-
-        // (4 x 1) * (1 x 3) -> (4 x 3) outer product
         Matrix leftCol = new Matrix(new double[][] { {1.0}, {2.0}, {3.0}, {4.0} });
         Matrix rightRow = new Matrix(new double[][] { {10.0, 20.0, 30.0} });
         Matrix expectedOuter = new Matrix(new double[][] {

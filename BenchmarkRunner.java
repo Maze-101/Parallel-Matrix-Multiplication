@@ -85,7 +85,6 @@ public class BenchmarkRunner {
     }
 
     private static void consumeResult(Matrix m) {
-        // Light sink to prevent dead-code elimination while keeping overhead negligible
         if (m.getRows() < 0) {
             System.out.println(m.get(0, 0));
         }
