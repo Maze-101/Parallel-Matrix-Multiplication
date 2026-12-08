@@ -1,13 +1,12 @@
 # Parallel Matrix Multiplication
 
-A compact Java project for implementing and studying dense matrix multiplication in sequential and parallel forms. It provides a shared matrix model, a sequential reference implementation, a row-parallel Fork/Join implementation, a correctness suite, and a repeatable benchmark runner.
-
-The project is intended to make the algorithm and the effects of parallel task size and worker count easy to inspect. It uses only the Java standard library.
+A compact Java project for implementing and studying dense matrix multiplication. It provides sequential, row-parallel, and tiled-parallel implementations, a correctness suite, and an interactive benchmark dashboard.
 
 ## Goals and scope
 
 - Compute the product of compatible dense matrices of `double` values.
 - Compare a straightforward sequential algorithm with a task-parallel implementation.
+- Compare row-parallel and tiled parallel implementations.
 - Preserve one multiplication interface so both implementations can be exercised by the same checks and benchmark code.
 - Cover rectangular and small matrices as well as the common square-matrix case.
 - Provide deterministic generated inputs and machine-readable timing output.
@@ -42,11 +41,11 @@ The implementation uses `ForkJoinPool` because recursive divide-and-conquer task
 | A shared `MatrixMultiplier` interface | Lets the correctness suite and benchmark treat sequential and parallel strategies uniformly, while keeping each algorithm independently replaceable. |
 | Sequential implementation as reference | Provides a simple baseline for both checking parallel results and calculating speedup. |
 | Parallelize rows, not individual cells | Gives each task substantial work and gives each worker exclusive ownership of output rows. It avoids locks or atomic updates in the compute loop. |
-| Configurable row threshold and parallelism | Lets users examine the balance between task overhead and available workers. Defaults are a 64-row threshold and the number of available processors. |
+| Configurable row threshold, tile size, and parallelism | Lets users examine the balance between task overhead, cache locality, and available workers. |
 | Deterministic random inputs | `Matrix.random` accepts a seed, so generated inputs can be reproduced across runs and shared between benchmark modes. |
 | Warmups, repeated measurements, median and mean | Warmups reduce first-use effects; repeated samples and two summaries provide more context than a single timing. The median is used for the reported speedup. |
 
-The parallel multiplier currently creates and shuts down a `ForkJoinPool` for each call to `multiply`. This keeps ownership simple and makes each invocation self-contained. It also means benchmark timings include pool construction and shutdown; results therefore describe this API as implemented, not just the inner multiplication kernel. Reusing a pool could be explored if the goal changes to long-lived service throughput.
+Both parallel multipliers create and shut down a `ForkJoinPool` for each call to `multiply`. This keeps ownership simple and makes each invocation self-contained. Benchmark timings include pool construction and shutdown, so results describe these APIs as implemented, not just the inner multiplication kernels.
 
 ## Project layout
 
@@ -55,8 +54,8 @@ Matrix.java                     Matrix storage, construction, validation, and ac
 MatrixMultiplier.java           Common multiplication interface
 SequentialMatrixMultiplier.java Sequential baseline
 ParallelMatrixMultiplier.java   Row-partitioned Fork/Join implementation
-CorrectnessTestSuite.java       Standalone correctness and edge-case checks
-BenchmarkRunner.java            Timing sweep and CSV output
+TiledMatrixMultiplier.java      Tiled row-parallel Fork/Join implementation
+InteractiveBenchmarkCLI.java    Interactive correctness and benchmark dashboard
 README.md                       Project documentation
 ```
 
@@ -82,27 +81,19 @@ Compile all sources:
 javac *.java
 ```
 
-Run the correctness suite:
+Run the interactive dashboard:
 
 ```sh
-java CorrectnessTestSuite
+java InteractiveBenchmarkCLI
 ```
 
-The suite checks invalid inputs, a known product, identity and zero matrices, row and column vectors, non-square odd dimensions, and equivalence across deterministic random inputs, thresholds, and worker counts. It compares floating-point values with an absolute tolerance of `1e-9`. A nonzero exit status indicates at least one failed check.
+The menu lets you configure square matrix sizes, row thresholds, tile size, thread counts, and warm-up and measured run counts. Defaults are sizes `128, 256, 512`, thresholds `16, 64`, tile size `32`, two warm-ups, five measured runs, and thread counts chosen from `1, 2, 4, 8` and the available processor count (values above the available processor count are omitted).
 
-Run the benchmark:
+Choose **Run correctness & equivalence check** to compare the parallel and tiled multipliers against the sequential implementation on non-square products, identity matrices, and zero matrices.
 
-```sh
-java BenchmarkRunner
-```
+Choose **Run benchmark + Speedup table + ASCII chart** to print a timing table and ASCII speedup chart for sequential, parallel, and tiled modes. The speedup is sequential median time divided by the candidate's median time.
 
-The runner sweeps square sizes `128`, `256`, `512`, and `1024`; row thresholds `16`, `64`, and `256`; and worker counts selected from `1`, `2`, `4`, `8`, and the number of available processors (duplicates and unavailable counts are removed). Each configuration gets three warmup calls and seven measured calls. It prints median and mean elapsed milliseconds and the speedup computed as:
-
-```text
-sequential median time / parallel median time
-```
-
-Results are written to `benchmark_results.csv` in the current working directory. The CSV includes the matrix size, mode, threshold, thread count, median, mean, and speedup. Sequential rows use threshold `0` and thread count `1` as labels.
+**Quick Full Demo** runs the correctness check and benchmark, then writes `cli_benchmark_results.csv` in the current working directory. **Export last benchmark results to CSV** saves the most recent benchmark output to a filename you choose (default `cli_benchmark_results.csv`). The CSV columns are `size`, `mode`, `threshold`, `tile_size`, `threads`, `median_ms`, `mean_ms`, and `speedup_vs_seq`. Sequential rows use zero for threshold and tile size, and one thread. The benchmark compares square matrices; its dimensions and run counts depend on the current settings.
 
 ## Using the API
 
@@ -123,3 +114,12 @@ new ParallelMatrixMultiplier(rowThreshold, parallelism);
 ```
 
 Both constructor parameters must be positive. Multiplication requires `a.getCols() == b.getRows()`; invalid dimensions raise `IllegalArgumentException`.
+
+The tiled multiplier uses the following constructors:
+
+```java
+new TiledMatrixMultiplier();                   // tile 32, threshold 64, available processors
+new TiledMatrixMultiplier(tileSize, threshold, parallelism);
+```
+
+All three parameters must be positive. It uses row ranges for parallel task splitting and tiles the row, inner, and output-column loops.
