@@ -93,7 +93,11 @@ Choose **Run correctness & equivalence check** to compare the parallel and tiled
 
 Choose **Run benchmark + Speedup table + ASCII chart** to print a timing table and ASCII speedup chart for sequential, parallel, and tiled modes. The speedup is sequential median time divided by the candidate's median time.
 
-**Quick Full Demo** runs the correctness check and benchmark, then writes `cli_benchmark_results.csv` in the current working directory. **Export last benchmark results to CSV** saves the most recent benchmark output to a filename you choose (default `cli_benchmark_results.csv`). The CSV columns are `size`, `mode`, `threshold`, `tile_size`, `threads`, `median_ms`, `mean_ms`, and `speedup_vs_seq`. Sequential rows use zero for threshold and tile size, and one thread. The benchmark compares square matrices; its dimensions and run counts depend on the current settings.
+**Quick Full Demo** runs the correctness check and benchmark, then writes `cli_benchmark_results.csv` in the current working directory.
+
+**Export last benchmark results to CSV** saves the most recent benchmark output to a filename you choose (default `cli_benchmark_results.csv`).
+The CSV columns are `size`, `mode`, `threshold`, `tile_size`, `threads`, `median_ms`, `mean_ms`, and `speedup_vs_seq`. Sequential rows use zero for threshold and tile size, and one thread.
+The benchmark compares square matrices; its dimensions and run counts depend on the current settings.
 
 ## Using the API
 
