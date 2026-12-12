@@ -33,6 +33,14 @@ This partition is race-free: each task writes to distinct rows of the result mat
 
 The implementation uses `ForkJoinPool` because recursive divide-and-conquer tasks fit its work-stealing model. It forks one half, computes the other half in the current worker, then joins the forked half. This limits unnecessary task scheduling while allowing idle workers to help with queued tasks.
 
+### Why tiling can improve performance
+
+`TiledMatrixMultiplier` keeps the same row-range Fork/Join strategy, so it retains parallel work distribution and race-free ownership of output rows. Within each task, it processes the row (`i`), inner (`k`), and output-column (`j`) loops in blocks of `tileSize` rather than sweeping each whole dimension at once.
+
+These blocks can improve cache locality. A small section of the output rows and corresponding sections of the input rows are reused while they are more likely to remain in the CPU cache. In particular, a block of `B` rows is revisited across nearby output rows before the computation moves far through the matrices. This can reduce cache misses and waiting on memory, which matters because matrix multiplication performs a large amount of data access relative to its arithmetic.
+
+Tiling does not reduce the `O(mnp)` arithmetic work, and it is not guaranteed to be faster for every input. Small matrices may not benefit enough to offset loop and task overhead; very small or very large tiles can also reduce locality or parallel efficiency. The best tile size depends on matrix dimensions, processor cache, and worker count, so benchmark results should guide tuning. Timings here also include ForkJoinPool creation and shutdown for each multiplication call.
+
 ## Technical choices
 
 | Choice | Reason and consequence |
